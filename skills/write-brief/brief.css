@@ -70,6 +70,7 @@ li::marker { color: var(--mark); font-variant-numeric: tabular-nums; }
 a { color: var(--accent); text-decoration-color: var(--accent-line); text-decoration-thickness: 1px; text-underline-offset: 2px; }
 a:hover { text-decoration-color: currentColor; }
 .cap { color: var(--sub); font-size: 0.84375rem; }
+img { max-width: 100%; height: auto; }
 footer { margin-top: 4rem; padding-top: 1.5rem; border-top: var(--line); color: var(--faint); font-size: 0.84375rem; }
 
 /* 딱지: 문서 머리(.chips 안)와 표 칸에서 쓴다 */
@@ -91,7 +92,7 @@ td.n { white-space: nowrap; }
 @media (max-width: 50rem) {
   th, td { padding: 8px 10px; }
   th[scope="row"] { width: auto; }
-  table:has(thead) { min-width: 34rem; }
+  table:has(thead th:nth-child(3)) { min-width: 34rem; }
 }
 
 /* 코드, 접는 상자, 그림 */

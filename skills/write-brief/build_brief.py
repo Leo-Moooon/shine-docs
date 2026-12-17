@@ -11,7 +11,9 @@
 --shots   결과를 위에서부터 나눠 찍은 PNG 를 저장한다
 --open    화면 이미지를 찍을 때 접는 상자를 모두 펼친다
 
-종료 코드: 0 성공 / 1 원고 오류 / 2 Chrome 이 없음
+그림과 화면 이미지에는 Chrome 이 필요하고, 그림을 그릴 때는 cdn.jsdelivr.net 에 닿아야 한다.
+
+종료 코드: 0 성공 / 1 원고를 고쳐야 함 / 2 환경 문제(Chrome 이 없음, 실행 실패, 네트워크)
 """
 
 from __future__ import annotations
@@ -69,17 +71,22 @@ Promise.all(['14px', '600 14px'].map(function (f) { return document.fonts.load(f
   .then(function () { return draw(%(sources)s); });
 </script>
 """
-DIAGRAM = re.compile(r'<pre class="mermaid">\s*(.*?)\s*</pre>', re.S)
+DIAGRAM = re.compile(r"""<pre\b[^>]*\bclass\s*=\s*["']mermaid["'][^>]*>\s*(.*?)\s*</pre>""", re.S | re.I)
 SECTION = re.compile(r"<h2\b([^>]*)>(.*?)</h2>", re.S)
+ANCHOR = re.compile(r"""(?<![\w-])id\s*=\s*["']([^"']+)["']""")
+ACTIVE = re.compile(r"""<\s*(?:script|style)\b|<[^>]*\son\w+\s*=|(?:href|src)\s*=\s*["']?\s*javascript:""", re.I)
+INNERMOST_FOLD = re.compile(r"<details\b(?:(?!<details\b).)*?</details>", re.S | re.I)
+TABLE_TAG = re.compile(r"<(/?)table\b[^>]*>", re.I)
 PAGE_HEIGHT = 2000
+PAGE_OVERLAP = 120
 
 
 class BriefError(Exception):
     """원고를 고쳐야 하는 오류."""
 
 
-class NoChromeError(Exception):
-    """Chrome 을 찾지 못했다."""
+class SetupError(Exception):
+    """원고가 아니라 실행 환경을 고쳐야 하는 오류."""
 
 
 def find_chrome() -> str:
@@ -91,12 +98,15 @@ def find_chrome() -> str:
         found = shutil.which(name)
         if found:
             return found
-    raise NoChromeError("Chrome 을 찾지 못했습니다. CHROME 환경 변수로 경로를 지정하세요.")
+    raise SetupError("Chrome 을 찾지 못했습니다. CHROME 환경 변수로 경로를 지정하세요.")
 
 
 def run_chrome(page: Path, *options: str) -> str:
     command = [find_chrome(), "--headless=new", "--disable-gpu", "--hide-scrollbars", *options, page.as_uri()]
-    return subprocess.run(command, capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    try:
+        return subprocess.run(command, capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise SetupError(f"Chrome 을 실행하지 못했습니다: {error}") from error
 
 
 def plain(markup: str) -> str:
@@ -120,7 +130,7 @@ def draw_diagrams(sources: list[str]) -> list[str]:
             raise BriefError(f"{index + 1}번째 그림의 문법 오류: {html.unescape(error.group(1))}")
         svg = re.search(rf'<div data-drawn="{index}">(<svg.*?</svg>)</div>', dom, re.S)
         if not svg:
-            raise BriefError(f"{index + 1}번째 그림을 그리지 못했습니다. 네트워크 연결을 확인하세요.")
+            raise SetupError(f"{index + 1}번째 그림을 그리지 못했습니다. cdn.jsdelivr.net 연결을 확인하세요.")
         drawn.append(svg.group(1))
     return drawn
 
@@ -134,7 +144,7 @@ def number_sections(body: str) -> tuple[str, str]:
     def replace(match: re.Match[str]) -> str:
         nonlocal count
         attributes, title = match.groups()
-        anchor = re.search(r'\bid="([^"]+)"', attributes)
+        anchor = ANCHOR.search(attributes)
         if not anchor:
             raise BriefError(f"절 '{plain(title)}' 에 id 가 없습니다.")
         if anchor.group(1) in seen:
@@ -151,6 +161,36 @@ def number_sections(body: str) -> tuple[str, str]:
     return body, '<nav class="toc" aria-label="목차">\n  <p>목차</p>\n' + "\n".join(links) + "\n</nav>"
 
 
+def without_folds(body: str) -> str:
+    """접는 상자를 모두 뺀 본문. 안쪽 상자부터 지운다."""
+    while True:
+        body, count = INNERMOST_FOLD.subn("", body)
+        if not count:
+            return body
+
+
+def wrap_tables(body: str) -> str:
+    """표마다 가로로 스크롤하는 상자를 씌운다."""
+    depth = 0
+
+    def replace(match: re.Match[str]) -> str:
+        nonlocal depth
+        if match.group(1):
+            depth -= 1
+            if depth < 0:
+                raise BriefError("여는 태그 없이 </table> 이 나옵니다.")
+            return match.group(0) + "</div>"
+        depth += 1
+        if depth > 1:
+            raise BriefError("표 안에 표를 넣지 않습니다. 표를 나누거나 목록으로 바꾸세요.")
+        return '<div class="tbl">' + match.group(0)
+
+    wrapped = TABLE_TAG.sub(replace, body)
+    if depth:
+        raise BriefError("<table> 이 닫히지 않았습니다.")
+    return wrapped
+
+
 def build(source: str, embed: bool) -> tuple[str, str]:
     """완성한 HTML 과 한 줄 요약."""
     source = re.sub(r"<!--.*?-->", "", source, flags=re.S)
@@ -158,13 +198,13 @@ def build(source: str, embed: bool) -> tuple[str, str]:
     if not title or "<h1" not in source:
         raise BriefError("원고에 <title> 과 <h1> 이 있어야 합니다.")
     body = source.replace(title.group(0), "", 1).strip()
-    if re.search(r"<(script|style)\b", body):
-        raise BriefError("원고에 <script> 나 <style> 을 넣지 않습니다.")
+    if ACTIVE.search(body):
+        raise BriefError("원고에 <script>, <style>, on* 속성, javascript: 주소를 넣지 않습니다.")
 
     sources = [html.unescape(match) for match in DIAGRAM.findall(body)]
-    length = len(plain(DIAGRAM.sub("", re.sub(r"<details\b.*?</details>", "", body, flags=re.S))))
+    length = len(plain(DIAGRAM.sub("", without_folds(body))))
     body, toc = number_sections(body)
-    body = re.sub(r"<table\b.*?</table>", lambda m: f'<div class="tbl">{m.group(0)}</div>', body, flags=re.S)
+    body = wrap_tables(body)
     svgs = iter(draw_diagrams(sources))
     body = DIAGRAM.sub(lambda _: f'<div class="diagram">{next(svgs)}</div>', body)
 
@@ -175,8 +215,11 @@ def build(source: str, embed: bool) -> tuple[str, str]:
     return page, f"접은 상자를 뺀 본문 {length:,}자, 절 {len(SECTION.findall(body))}개, 그림 {len(sources)}개"
 
 
-def take_shots(result: str, folder: Path, width: int, expand: bool) -> list[Path]:
-    """결과를 PAGE_HEIGHT 높이로 나눠 찍는다."""
+def take_shots(result: str, base: Path, folder: Path, width: int, expand: bool) -> list[Path]:
+    """결과를 PAGE_HEIGHT 높이로 나눠 찍는다. 이웃한 이미지는 PAGE_OVERLAP 만큼 겹친다.
+
+    base 는 결과 파일이 놓인 폴더다. 원고가 상대 경로로 가리킨 그림을 여기서 찾는다.
+    """
     if expand:
         result = re.sub(r"<details(?![^>]*\bopen\b)", "<details open", result)
     folder.mkdir(parents=True, exist_ok=True)
@@ -185,7 +228,7 @@ def take_shots(result: str, folder: Path, width: int, expand: bool) -> list[Path
     shots = []
     with tempfile.TemporaryDirectory() as temp:
         page = Path(temp) / "page.html"
-        escaped = html.escape(result)
+        escaped = html.escape(f'<base href="{base.resolve().as_uri()}/">' + result)
 
         def framed(height: int, offset: int) -> str:
             # Chrome 은 창을 500px 보다 좁게 열지 못한다. 좁은 폭은 iframe 폭으로 만든다.
@@ -207,7 +250,7 @@ frame.onload = function () {
         wait = "--virtual-time-budget=10000"
         page.write_text(framed(PAGE_HEIGHT, 0) + measure, encoding="utf-8")
         height = int(re.search(r'data-height="(\d+)"', run_chrome(page, window, wait, "--dump-dom")).group(1))
-        for index, offset in enumerate(range(0, height, PAGE_HEIGHT)):
+        for index, offset in enumerate(range(0, max(height - PAGE_OVERLAP, 1), PAGE_HEIGHT - PAGE_OVERLAP)):
             page.write_text(framed(height, offset), encoding="utf-8")
             shot = folder / f"w{width}-{index + 1:02d}.png"
             run_chrome(page, window, wait, f"--screenshot={shot.resolve()}")
@@ -228,17 +271,22 @@ def main() -> int:
         print("원고와 결과의 경로가 같습니다. 결과를 다른 파일로 지정하세요.", file=sys.stderr)
         return 1
     try:
-        result, report = build(options.source.read_text(encoding="utf-8"), options.embed)
+        try:
+            source = options.source.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            raise BriefError(f"원고를 UTF-8 로 읽지 못했습니다: {error}") from error
+        result, report = build(source, options.embed)
         options.output.parent.mkdir(parents=True, exist_ok=True)
         options.output.write_text(result, encoding="utf-8")
         print(f"{options.output}: {report}")
         if options.shots:
-            for shot in take_shots(result, options.shots, options.width, options.expand):
+            shots = take_shots(result, options.output.parent, options.shots, options.width, options.expand)
+            for shot in shots:
                 print(shot)
     except BriefError as error:
         print(error, file=sys.stderr)
         return 1
-    except NoChromeError as error:
+    except SetupError as error:
         print(error, file=sys.stderr)
         return 2
     return 0

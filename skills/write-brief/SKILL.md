@@ -42,8 +42,11 @@ description: Use when the user wants a one-page design doc, decision doc, or rep
 
 ### 3. 원고를 쓴다
 
-`brief_skeleton.html`을 복사해 채운다. 골격은 설계 문서 기준이다. 쓸 내용이 없는 절은 지우고,
-문서에 필요한 절을 더한다.
+이 스킬 폴더의 `brief_skeleton.html`을 복사해 채운다. 골격은 설계 문서 기준이다. 쓸 내용이 없는
+절은 지우고, 문서에 필요한 절을 더한다.
+
+원고는 결과와 다른 폴더(예: `src/`)에 둔다. 원고를 브라우저로 열면 그림이 코드로 보이므로,
+사용자가 원고를 결과로 착각하지 않게 한다.
 
 원고는 HTML 조각이다. 목차, 절 번호, 표 테두리, 스타일은 빌드가 붙인다.
 
@@ -58,17 +61,37 @@ description: Use when the user wants a one-page design doc, decision doc, or rep
 | `<details><summary>이름</summary>…</details>` | 접는 상자 |
 | `<pre class="mermaid">` | 그림. `<`는 `&lt;`로 적어도 된다 |
 
+- 코드 상자(`<pre><code>`)와 본문에서는 `<`와 `&`를 반드시 `&lt;`, `&amp;`로 적는다. 그대로 쓰면
+  그 글자가 사라진다.
+- 표 안에 표를 넣지 않는다. `<script>`, `<style>`, `on*` 속성도 넣지 않는다. 빌드가 멈춘다.
+- 그림 파일(`<img>`)은 결과 파일 기준 상대 경로로 적는다.
+
 ### 4. 빌드하고 화면으로 읽는다
 
+`build_brief.py`는 이 스킬 폴더에 있다. 아래 `<스킬 폴더>`를 그 경로로 바꿔 실행한다.
+
 ```
-python3 build_brief.py 원고.html 결과.html --shots 화면/
-python3 build_brief.py 원고.html 결과.html --shots 화면/ --width 390
+python3 <스킬 폴더>/build_brief.py src/원고.html 결과.html --shots 화면/
+python3 <스킬 폴더>/build_brief.py src/원고.html 결과.html --shots 화면/ --width 390
 ```
+
+| 종료 코드 | 뜻 | 할 일 |
+|---|---|---|
+| 0 | 성공 | 화면 이미지를 읽는다 |
+| 1 | 원고 오류 | 메시지대로 원고를 고친다 |
+| 2 | 환경 문제 | 원고를 고치지 않는다. 메시지를 사용자에게 알린다 |
+
+- 그림과 화면 이미지에는 Chrome이 필요하다. 경로가 다르면 `CHROME` 환경 변수로 지정한다.
+- 그림을 그릴 때는 `cdn.jsdelivr.net`에 연결되어야 한다.
+- Chrome이 없으면 결과를 만들지 못한다. 화면을 확인했다고 보고하지 않는다.
 
 저장된 이미지를 **처음부터 끝까지 모두 열어 읽는다.** HTML 소스만 보고 끝내지 않는다. 접는
 상자 안은 `--open`으로 확인한다.
 
 이 스킬 옆의 `../style/scripts/`에 있는 `check_links.py`와 `check_wrap.sh`도 결과 폴더에 돌린다.
+
+좁은 폭(390)에서 그림의 글자를 읽을 수 없으면 `flowchart LR`을 `flowchart TD`로 바꾸거나 그림을
+나눈다. 열이 셋 이상인 표는 좁은 폭에서 가로로 스크롤되므로, 화면 이미지에는 왼쪽 열만 보인다.
 
 ### 5. 한 번 더 깎는다
 
@@ -88,9 +111,11 @@ python3 build_brief.py 원고.html 결과.html --shots 화면/ --width 390
 - 결과 파일의 경로, 줄어든 분량, 뺀 내용이 간 곳, 확인하지 못한 것을 알린다.
 - 리뷰를 돌릴지 묻는다. 판정은 `../review-document/SKILL.md`를 따른다. 사용자가 원할 때만
   실행한다.
+  - 문서 유형은 `general`로 넘긴다.
+  - 아래 "공용 스타일과 다른 점" 표를 의도한 차이로 함께 넘긴다. 넘기지 않으면 리뷰어가 개조식과
+    조사 표기를 위반으로 잡는다.
 
-사용자가 보고 있는 파일이 있으면 **그 경로에 결과를 쓴다.** 원고는 다른 폴더(`src/`)에 둔다.
-원고를 열면 그림이 코드로 보인다.
+사용자가 보고 있는 파일이 있으면 **그 경로에 결과를 쓴다.**
 
 ## 쓰는 법
 
@@ -123,6 +148,7 @@ python3 build_brief.py 원고.html 결과.html --shots 화면/ --width 390
 | §7 항목은 완결된 문장, 굵은 리드 | 개조식 한 줄, 굵은 리드 없음 |
 | §12 영문·숫자 뒤 조사를 띄어 씀 | 붙여 씀(`API를`) |
 | §13 합니다체 | 개조식. 문장이 필요하면 짧게 |
+| §14 용어 표 `용어 \| 뜻 \| 자세히` | `이 문서 \| 코드·다른 문서 \| 뜻`. 풀어 쓴 말과 원래 이름을 잇는 표다 |
 | html-layout 의 기본 CSS | `brief.css`. 문서마다 바꾸지 않는다 |
 
 게시 플랫폼이 주제별 디자인을 요구해도 `brief.css`를 쓴다. 플랫폼이 문서 골격을 스스로 감싸면
