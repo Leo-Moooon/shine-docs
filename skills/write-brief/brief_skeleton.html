@@ -1,0 +1,80 @@
+<!-- 설계 문서 원고의 골격. 복사해서 채우고, 쓸 내용이 없는 절은 지운다.
+     목차, 절 번호, 표 테두리, 그림은 build_brief.py 가 붙인다. -->
+<title>문서 이름</title>
+
+<div class="chips"><span class="chip">티켓 번호</span><span class="chip chip-tbd">검토 전</span></div>
+<h1>문서 이름</h1>
+
+<h2 id="summary">요약</h2>
+<table>
+  <tr><th scope="row">문제</th><td>지금 무엇이 안 되는지. 수치 하나</td></tr>
+  <tr><th scope="row">해법</th><td>무엇을 만드는지 한 문장</td></tr>
+  <tr><th scope="row">효과</th><td>확인한 결과와 비교 대상</td></tr>
+  <tr><th scope="row">아직 모르는 것</th><td>확인하지 않은 것</td></tr>
+  <tr><th scope="row">남은 결정</th><td>읽는 사람이 답해야 하는 것</td></tr>
+</table>
+
+<h2 id="flow">처리 과정</h2>
+<pre class="mermaid">
+flowchart LR
+  A["입력"] --> B["처리"] --> C["결과"]
+  D[("저장소")] --> B
+</pre>
+<ol>
+  <li>첫 단계</li>
+  <li>다음 단계</li>
+</ol>
+<h3>예시</h3>
+<table>
+  <tr><th scope="row">입력</th><td>실제 값에 가까운 예시</td></tr>
+  <tr><th scope="row">결과</th><td>그 입력에서 나오는 값</td></tr>
+</table>
+<p class="cap">설명용 예시</p>
+
+<h2 id="decisions">결정</h2>
+<table>
+  <thead><tr><th>항목</th><th>결정</th><th>이유</th></tr></thead>
+  <tbody>
+    <tr><td>정한 것</td><td>고른 값</td><td>근거 하나</td></tr>
+    <tr><td>못 정한 것 <span class="chip chip-tbd">미결</span></td><td>남은 후보</td><td>무엇을 보고 정할지</td></tr>
+  </tbody>
+</table>
+<details>
+  <summary>필요한 사람만 펼쳐 볼 상세(SQL, 설정 전체)</summary>
+  <pre><code>CREATE TABLE ...</code></pre>
+</details>
+
+<h2 id="results">검증 결과</h2>
+<ul>
+  <li>지표 이름: 무엇을 세는지</li>
+</ul>
+<table>
+  <thead><tr><th>방식</th><th>지표</th></tr></thead>
+  <tbody>
+    <tr><td>비교 대상</td><td class="n">00.0%</td></tr>
+    <tr class="pick"><td>채택한 방식</td><td class="n">00.0%</td></tr>
+  </tbody>
+</table>
+
+<h2 id="limits">한계</h2>
+<ul>
+  <li>결과를 믿을 때 알아야 할 것</li>
+</ul>
+
+<h2 id="open">미결</h2>
+<table>
+  <thead><tr><th>항목</th><th>담당</th><th>시점</th></tr></thead>
+  <tbody><tr><td>남은 질문</td><td>이름</td><td>언제, 무엇으로 정하는지</td></tr></tbody>
+</table>
+
+<h2 id="alternatives">검토한 대안</h2>
+<table>
+  <thead><tr><th>대안</th><th>쓰지 않는 이유</th></tr></thead>
+  <tbody><tr><td>다른 방법</td><td>이유 하나</td></tr></tbody>
+</table>
+
+<h2 id="terms">부록. 용어</h2>
+<table>
+  <thead><tr><th>이 문서</th><th>코드·다른 문서</th><th>뜻</th></tr></thead>
+  <tbody><tr><td>풀어 쓴 말</td><td><code>identifier</code></td><td>한 줄 뜻</td></tr></tbody>
+</table>

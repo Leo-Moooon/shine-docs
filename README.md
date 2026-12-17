@@ -26,6 +26,15 @@
 - **공란 규칙**: 필수 섹션인데 근거가 없으면 비워 두고 사유를 한 줄로 남김 — 공란 자체가 문서의 결함을 드러내는 신호
 - **리뷰 opt-in**: 초안 작성 후 리뷰 루프 실행 여부를 확인(proposal_chat은 단일 패스, 나머지는 최대 3라운드) — 판정은 review-document에 위임
 
+### write-brief — 한눈에 읽히는 한 장짜리 문서
+
+결정과 이유만 남긴 **짧은 HTML 문서**를 씁니다. 새로 쓸 때도, "안 읽힌다"는 긴 문서를 깎을 때도 씁니다. document-refactor는 원문 내용을 모두 남겨 재배치하고, write-brief는 덜어 냅니다.
+
+- **구조 먼저**: 문장을 다듬기 전에 무엇을 뺄지 정합니다. 문제·해법·효과·모르는 것·남은 결정을 다섯 줄 표로 요약하고, 상세는 접는 상자나 다른 문서로 보냅니다
+- **개조식**: 문서 소개 문단, 굵은 이름표, 풀지 않은 내부 용어를 쓰지 않습니다
+- **빌드 스크립트**: 목차·절 번호·스타일을 붙이고 mermaid 그림을 SVG로 미리 그립니다. 결과 파일에 스크립트가 없어 어떤 미리보기에서도 그림이 보입니다 (그림과 화면 이미지에는 Chrome이 필요합니다)
+- **화면으로 확인**: 완성본을 넓은 화면과 모바일 폭의 이미지로 저장해, 에이전트가 끝까지 읽고 한 번 더 깎습니다
+
 ### review-document — 문서 품질 리뷰
 
 문서를 여덟 개 축으로 판정합니다. **write-document·document-refactor의 리뷰 단계가 호출하는 공용 엔진**이자, 이미 있는 문서(남이 쓴 것 포함)를 리뷰하는 **단독 진입점**입니다.
@@ -163,6 +172,7 @@ Codex에서는 `$`와 스킬 이름으로 직접 호출할 수 있습니다. 설
 ```
 $document-refactor 이 회의록을 Markdown으로 재구성해줘
 $write-document 이 작업 내용으로 GitHub 버그 티켓을 작성해줘
+$write-brief 이 설계서가 너무 길어. 한눈에 읽히게 깎아줘
 $review-document 이 PR 본문을 사실성·가독성 기준으로 리뷰해줘
 $write-wiki 이 완료한 티켓 작업을 위키 아카이브로 남겨줘
 $explain-diff-html 이 변경사항을 인터랙티브 HTML로 설명해줘
@@ -173,6 +183,7 @@ $explain-diff-html 이 변경사항을 인터랙티브 HTML로 설명해줘
 ```
 /shine-docs:document-refactor    # 문서 재구조화 — 대상 문서, 출력 모드(HTML/MD), 저장 위치를 물어봄
 /shine-docs:write-document       # 문서 신규 작성 — 유형(티켓/PR/제안/해설/문서 묶음/일반), 강조 사항, 출력 방식을 물어봄
+/shine-docs:write-brief          # 한 장짜리 문서 — 짧은 설계서·결정 문서를 새로 쓰거나 긴 문서를 깎음
 /shine-docs:review-document      # 문서 품질 리뷰 — 대조 근거, 수정 권한, 문서 유형을 물어봄
 /shine-docs:write-wiki           # 티켓 아카이브 — 마감된 티켓 작업의 실험·결정 기록을 옵시디언 vault에 작성
 /shine-docs:explain-diff-html    # 코드 변경 해설 — diff/브랜치/PR을 지정 (하위호환 직접 호출용)
@@ -190,6 +201,8 @@ shine-docs/
 │   ├── document-refactor/
 │   │   └── SKILL.md
 │   ├── write-document/
+│   │   └── SKILL.md
+│   ├── write-brief/              # SKILL.md + 전용 스타일 brief.css, 원고 골격 brief_skeleton.html, 빌드·화면 저장 build_brief.py
 │   │   └── SKILL.md
 │   ├── review-document/
 │   │   └── SKILL.md
@@ -209,7 +222,7 @@ shine-docs/
 ## 요구사항
 
 - 플러그인·스킬을 지원하는 코딩 에이전트 (Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot CLI, Kimi Code)
-- 스킬 내용은 document-refactor·write-document·review-document·write-wiki는 한국어, explain-diff-html은 영어입니다.
+- 스킬 내용은 document-refactor·write-document·write-brief·review-document·write-wiki는 한국어, explain-diff-html은 영어입니다.
 
 ## 라이선스
 
